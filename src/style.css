@@ -566,3 +566,117 @@ th:first-child {
     font-size: 12px;
   }
 }
+.model {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 650;
+}
+.compare {
+  margin-left: auto;
+  margin-right: 12px;
+  background: #116b5a;
+  color: white;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.blurb,
+.source {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #486063;
+  margin-top: 5px;
+}
+.matrix {
+  max-width: min(96vw, 875px);
+  width: 875px;
+}
+.tools {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.tools input {
+  min-width: 0;
+  width: 50%;
+  border: 1px solid #bdceca;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.matrixScroll {
+  max-height: 42vh;
+  overflow: auto;
+  margin-bottom: 9px;
+}
+.matrixScroll table {
+  min-width: 670px;
+}
+.matrixScroll th {
+  position: sticky;
+  top: 0;
+  background: #f0f5f3;
+  padding: 10px 6px;
+}
+.matrixScroll td {
+  padding: 0 5px;
+}
+.matrixScroll button {
+  width: 100%;
+  text-align: right;
+  padding: 8px 3px;
+}
+.matrixScroll button:hover {
+  background: #ccede1;
+}
+.matrixScroll .current,
+.hint button,
+summary {
+  color: #086454;
+  font-weight: 600;
+}
+.matrix details {
+  margin-top: 12px;
+}
+summary {
+  cursor: pointer;
+}
+@media (max-width: 900px) {
+  .controls .line {
+    flex-wrap: wrap;
+  }
+  .size {
+    flex-basis: 100%;
+    order: 4;
+    justify-content: start;
+  }
+}
+@media (max-width: 600px) {
+  header {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px 0;
+    gap: 5px;
+  }
+  .brand {
+    width: 100%;
+  }
+  .compare {
+    margin-left: 0;
+  }
+  .weightlabel {
+    display: none;
+  }
+  .model {
+    gap: 3px;
+  }
+  .freq {
+    font-size: 10px;
+  }
+  .ranking .line small {
+    display: none;
+  }
+}

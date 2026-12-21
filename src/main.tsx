@@ -2,6 +2,10 @@ import React, { useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   adjust,
+  methods,
+  explanations,
+  effective,
+  factor,
   colors,
   defaults,
   dimensions,
@@ -37,14 +41,17 @@ const labels = [
 ];
 const pct = (a: number, b: number) => ((100 * a) / b).toFixed(1) + "%";
 function Evidence({
+  method,
   item,
   index,
   size,
 }: {
+  method: number;
   item: Item;
   index: number;
   size: number;
 }) {
+  const multiplier = factor(item, method);
   const href = item.link || base + "/pull/" + item.id;
   return (
     <article className="item">
@@ -53,14 +60,24 @@ function Evidence({
           #{item.id} · {stamp(item.date)} · {item.confidence} confidence
         </span>
         <b>
-          {item.level}/4 × {format((100 * slots[index]) / capacity(size))} ={" "}
-          {format((25 * item.level * slots[index]) / capacity(size))} pts
+          {item.level}/4 × {multiplier === 1 ? "" : multiplier + " × "}{" "}
+          {format((100 * slots[index]) / capacity(size))} ={" "}
+          {format(
+            (25 * multiplier * item.level * slots[index]) / capacity(size),
+          )}{" "}
+          pts
         </b>
       </div>
       <a href={href} target="_blank" rel="noreferrer">
         <strong>{item.title} ↗</strong>
       </a>
-      <small>{item.reason}</small>
+      <small>
+        {item.reason} · {item.signal}
+      </small>
+      <div className="source">
+        Attribution · {item.origin}
+        {item.reach && " · Reach · " + item.reach}
+      </div>
       {item.audit && <p className="audit">{item.audit}</p>}
       <div className="proof">
         {!item.link && (
@@ -110,19 +127,60 @@ function App({ data: d }: { data: Snapshot }) {
   const modal = useRef<HTMLDialogElement>(null);
   const [size, setSize] = useState(5);
   const analysis = useRef<HTMLDialogElement>(null);
-  const people = d.people.map((p) => portfolio(p, size));
-  const ranked = rank(people, weights),
+  const [method, change] = useState(0),
+    [query, search] = useState(""),
+    [view, display] = useState("Rank");
+  const compare = useRef<HTMLDialogElement>(null);
+  const all = React.useMemo(
+    () =>
+      methods.map((_, m) =>
+        rank(
+          d.people.map((p) => portfolio(p, size, m)),
+          weights,
+          m,
+        ),
+      ),
+    [weights, size, d],
+  );
+  const ranked = all[method],
     top = ranked.slice(0, 5),
-    baseline = rank(people, defaults);
-  const active = top.find((p) => p.name === selected) || top[0];
-  const points = active.scores.map((v, i) => (v * weights[i]) / 100);
+    baseline = rank(
+      d.people.map((p) => portfolio(p, size, method)),
+      defaults,
+      method,
+    );
+  const active = ranked.find((p) => p.name === selected) || top[0];
+  const ew = effective(weights, method);
+  const share = (v: number, i: number, sum: number) =>
+    method === 3
+      ? sum
+        ? (Math.pow(v / sum, 4) * ew[i] * sum) / 100
+        : 0
+      : (v * ew[i]) / 100;
+  const points = active.scores.map((v, i) => share(v, i, active.total));
+  const tie = Math.abs(top[4].total - ranked[5].total) < 1e-9;
+  const rows = ranked
+    .filter((p) =>
+      p.name
+        .toLowerCase()
+        .includes(query.replace("@", "").trim().toLowerCase()),
+    )
+    .map((p) => ({
+      p,
+      positions: all.map((group) => group.findIndex((x) => x.name === p.name)),
+    }));
+  const activate = (m: number, name = "") => {
+    change(m);
+    select(name);
+    show(-1);
+    compare.current?.close();
+  };
   const focus = dim < 0 ? points.indexOf(Math.max(...points)) : dim;
   const stable = active.robust;
-  const ordered = [...d.people].sort((a, b) => b.robust.top - a.robust.top);
+  const ordered = [...ranked].sort((a, b) => b.robust.top - a.robust.top);
   const custom = weights.join() !== defaults.join();
   const choose = (w: number[]) => {
     set(w);
-    select("");
     show(-1);
   };
   const lead = active.picks
@@ -143,6 +201,16 @@ function App({ data: d }: { data: Snapshot }) {
             PostHog / posthog ↗
           </a>
         </div>
+        <button
+          className="compare"
+          onClick={() => {
+            search("");
+            display("Rank");
+            compare.current?.showModal();
+          }}
+        >
+          Compare models ↗
+        </button>
         <button className="method" onClick={() => modal.current?.showModal()}>
           How scoring works <span>ⓘ</span>
         </button>
@@ -164,7 +232,21 @@ function App({ data: d }: { data: Snapshot }) {
       </section>
       <section className="panel controls">
         <div className="line">
-          <h2>Impact weights</h2>
+          <label className="model">
+            Model{" "}
+            <select
+              aria-label="Scoring model"
+              value={method}
+              onChange={(e) => activate(+e.target.value, selected)}
+            >
+              {methods.map((n, i) => (
+                <option key={n} value={i}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <b className="weightlabel">Weights</b>
           <select
             aria-label="Weight preset"
             value={presets.findIndex((w) => w.join() === weights.join())}
@@ -198,6 +280,8 @@ function App({ data: d }: { data: Snapshot }) {
           <button
             className="reset"
             onClick={() => {
+              change(0);
+              select("");
               setSize(5);
               choose(defaults);
             }}
@@ -205,13 +289,17 @@ function App({ data: d }: { data: Snapshot }) {
             ↺ Reset
           </button>
         </div>
+        {method !== 0 && <p className="blurb">{explanations[method]}</p>}
         <div className="sliders">
           {dimensions.map((l, i) => (
             <label key={l}>
               <span>
                 <i style={{ background: colors[i] }} />
                 {l}
-                <b>{weights[i]}%</b>
+                <b>
+                  {weights[i]}%
+                  {method === 2 && <small> → {format(ew[i])}%</small>}
+                </b>
               </span>
               <input
                 aria-label={l}
@@ -275,7 +363,7 @@ function App({ data: d }: { data: Snapshot }) {
                         key={j}
                         style={{
                           background: colors[j],
-                          width: (v * weights[j]) / 100 + "%",
+                          width: share(v, j, p.total) + "%",
                         }}
                       />
                     ))}
@@ -305,13 +393,34 @@ function App({ data: d }: { data: Snapshot }) {
             );
           })}
           <small className="hint">
-            Percentages show top-five frequency across {format(d.trials)}{" "}
-            scenarios.
+            {tie ? (
+              <>
+                <b>Also tied for fifth</b> ·{" "}
+                {ranked
+                  .filter(
+                    (p, i) => i >= 5 && Math.abs(p.total - top[4].total) < 1e-9,
+                  )
+                  .map((p) => (
+                    <button
+                      key={p.name}
+                      onClick={() => activate(method, p.name)}
+                    >
+                      {" "}
+                      @{p.name}{" "}
+                    </button>
+                  ))}{" "}
+                · Alphabetical order
+                <br />
+              </>
+            ) : null}
+            Top-five frequency across {format(d.trials)} scenarios per model.
           </small>
         </section>
         <section className="panel detail">
           <div className="line">
-            <h2>@{active.name}</h2>
+            <h2>
+              #{ranked.indexOf(active) + 1} @{active.name}
+            </h2>
             <button
               className="study stable"
               onClick={() => analysis.current?.showModal()}
@@ -351,17 +460,32 @@ function App({ data: d }: { data: Snapshot }) {
             ))}
           </div>
           <div className="math">
-            {dimensions[focus]} · {format(active.scores[focus])} ×{" "}
-            {weights[focus]}% = {format(points[focus])} weighted points
+            {method === 3 ? (
+              <>
+                {dimensions[focus]} · {format(points[focus])} points allocated
+                by fourth-power share
+              </>
+            ) : (
+              <>
+                {dimensions[focus]} · {format(active.scores[focus])} ×{" "}
+                {format(ew[focus])}% = {format(points[focus])} weighted points
+              </>
+            )}
           </div>
           <div
             className="list"
-            key={active.name + focus + size}
+            key={active.name + focus + size + method}
             tabIndex={0}
             aria-label="Scored evidence"
           >
             {active.picks[focus].map((item, i) => (
-              <Evidence key={item.id} item={item} index={i} size={size} />
+              <Evidence
+                method={method}
+                key={item.id}
+                item={item}
+                index={i}
+                size={size}
+              />
             ))}
             {!active.picks[focus].length && (
               <p>No qualifying evidence in this dimension.</p>
@@ -374,9 +498,106 @@ function App({ data: d }: { data: Snapshot }) {
         signals. They cannot establish business outcomes or individual
         performance.
       </footer>
+      <dialog aria-label="Compare models" ref={compare} className="matrix">
+        <div className="line">
+          <h2>Compare models</h2>
+          <button className="method" onClick={() => compare.current?.close()}>
+            Close ×
+          </button>
+        </div>
+        <p>
+          Same evidence, {size} slots per dimension. Weights are{" "}
+          {weights.join(" / ")}%. Select a cell to inspect the contributor under
+          that model.
+        </p>
+        <div className="tools">
+          <input
+            type="search"
+            placeholder="Find any contributor"
+            aria-label="Find contributor"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <select
+            aria-label="Comparison metric"
+            value={view}
+            onChange={(e) => display(e.target.value)}
+          >
+            {["Rank", "Score", "Top-five frequency"].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </div>
+        <div className="matrixScroll" key={query}>
+          <table>
+            <thead>
+              <tr>
+                <th>Contributor</th>
+                {methods.map((m, i) => (
+                  <th key={m} className={i === method ? "current" : ""}>
+                    {m}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ p, positions }) => (
+                <tr key={p.name}>
+                  <td>@{p.name}</td>
+                  {positions.map((pos, m) => (
+                    <td key={m} className={pos < 5 ? "current" : ""}>
+                      <button
+                        aria-label={
+                          methods[m] +
+                          " for @" +
+                          p.name +
+                          ", position " +
+                          (pos + 1)
+                        }
+                        title={methods[m] + " · @" + p.name}
+                        onClick={() => activate(m, p.name)}
+                      >
+                        {view === "Rank"
+                          ? (Math.abs(
+                              all[m][pos - 1]?.total - all[m][pos].total,
+                            ) < 1e-9 ||
+                            Math.abs(
+                              all[m][pos + 1]?.total - all[m][pos].total,
+                            ) < 1e-9
+                              ? "="
+                              : "") +
+                            "#" +
+                            (pos + 1)
+                          : view === "Score"
+                            ? all[m][pos].total.toFixed(2)
+                            : pct(p.studies[m].top, d.trials)}
+                      </button>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!rows.length && <p>No matching handle.</p>}
+        </div>
+        <small>
+          Green marks the current top five in each column. Sorted by{" "}
+          {methods[method]}. An = marks tied scores, ordered alphabetically.
+          Compare ranks across models because score scales differ. Frequencies
+          use the full grid of 8,727 scenarios per model.
+        </small>
+        <details>
+          <summary>What changes between models?</summary>
+          {methods.map((m, i) => (
+            <p key={m}>
+              <b>{m}.</b> {explanations[i]}
+            </p>
+          ))}
+        </details>
+      </dialog>
       <dialog ref={analysis} aria-label="Rank stability">
         <div className="line">
-          <h2>Rank stability</h2>
+          <h2>Rank stability · {methods[method]}</h2>
           <button className="method" onClick={() => analysis.current?.close()}>
             Close ×
           </button>
@@ -438,6 +659,16 @@ function App({ data: d }: { data: Snapshot }) {
       <dialog ref={modal}>
         <div className="line">
           <h2>How scoring works</h2>
+          <button
+            className="compare"
+            onClick={() => {
+              search("");
+              display("Rank");
+              compare.current?.showModal();
+            }}
+          >
+            Compare models ↗
+          </button>
           <button className="method" onClick={() => modal.current?.close()}>
             Close ×
           </button>
@@ -469,6 +700,12 @@ function App({ data: d }: { data: Snapshot }) {
           places, then alphabetical handles. Arrows compare rank with balanced
           weights at the same example count.
         </p>
+        <h3>Models</h3>
+        {methods.map((m, i) => (
+          <p key={m}>
+            <b>{m}.</b> {explanations[i]}
+          </p>
+        ))}
         <h3>Evidence rules</h3>
         <p>
           Rules read titles, PR descriptions and issue links. Each authored PR
@@ -494,11 +731,14 @@ function App({ data: d }: { data: Snapshot }) {
           <b>Collaboration.</b> A resolved inline thread opened on someone
           else’s PR before merge, at least 65 characters, excluding common
           nitpick prefixes. Level 1 for resolution alone, 2 for reported change
-          or cited commit, 3 when the cited later commit changed the reviewed
-          file, 4 when risk language and test edits also appear. Documentation
-          and style score at most 2. {format(d.verified)} of{" "}
-          {format(d.qualified)} eligible threads had matching file evidence. We
-          removed {d.automated} explicitly automated openers.
+          or cited commit, 3 when a reply signals action and a term in the
+          comment also appears in added lines of the reviewed file, 4 when risk
+          language and overlapping test edits also appear. Decisions to keep
+          existing behavior receive at most 1 when detected. Documentation and
+          style score at most 2. {format(d.verified)} of {format(d.qualified)}{" "}
+          eligible threads had matching file evidence. We removed {d.automated}{" "}
+          explicitly automated openers. {format(d.counts.aligned)} discussions
+          met the stricter level 3 or 4 criteria.
         </p>
         <h3>How strong is the evidence?</h3>
         <p>
@@ -506,13 +746,24 @@ function App({ data: d }: { data: Snapshot }) {
           review was matched to a later commit on the same file. Medium means a
           described change, reported measurement or author acknowledgment. Low
           indicates limited context. Confidence describes evidence for the
-          change, not its reach. Labels add no points. Feature rollouts
-          explicitly described as off by default are capped at level 2.
+          change, not its reach. Manual confidence labels add no points.
+          Default-off changes are capped at 3, except for a checked deployment
+          with measured results (#131568). Undisclosed means no precise
+          attribution marker was found.
         </p>
         <p>
           Test edits may relate to other changes in the commit. We did not
           execute PostHog’s tests. GitHub cannot prove causation, and reviewers
           whose teammates omit commit references may receive less credit.
+        </p>
+        <h3>Attribution</h3>
+        <p>
+          Excluded {format(d.counts.Autonomous)} PRs marked fully autonomous
+          from authorship, including overlaps with other filters. Human-directed
+          AI work remains eligible. {d.counts.assistedReviews} review openers
+          disclosed assistance. Undisclosed authorship can include AI.{" "}
+          {d.counts.tooling} candidate review automation changes were classified
+          as leverage, separately from bot output.
         </p>
         <h3>Coverage & limitations</h3>
         <p>

@@ -7,11 +7,11 @@
     ]
   },
   "pauldambra": {
-    "summary": "Cut about 180 KiB from logged-out JavaScript in a local build and limited desktop CI to relevant changes.",
     "refs": [
       133976,
-      147911
-    ]
+      131568
+    ],
+    "summary": "Reduced logged-out JavaScript in a local build and enabled a memory optimization for self-hosted workers."
   },
   "Gilbert09": {
     "summary": "Added four Clarifai tables and kept transient Reddit Ads outages from disabling profile syncs.",
@@ -57,10 +57,10 @@
   },
   "webjunkie": {
     "refs": [
-      129941,
+      110190,
       138567
     ],
-    "summary": "Let members enable repository reviews while preserving admin controls, and bounded a diagnostic that could stall CI."
+    "summary": "Let reviewers lift test quarantines when fixes merge and bounded a freeze diagnostic that could stall CI."
   },
   "tatoalo": {
     "summary": "Moved sandbox smoke checks into the image build and addressed competing locks in task runs.",

@@ -14,6 +14,9 @@ export type Item = {
   reason: string;
   group: string;
   link?: string;
+  signal: string;
+  origin: string;
+  reach?: string;
   confidence: string;
   audit?: string;
   commit?: string;
@@ -32,12 +35,14 @@ export type Person = {
     sizes: number[];
     balanced: number[];
   };
+  studies: Person["robust"][];
   summary?: string;
   refs?: number[];
 };
 export type Snapshot = {
   people: Person[];
   trials: number;
+  counts: Record<string, number>;
   verified: number;
   qualified: number;
   automated: number;
@@ -63,30 +68,81 @@ export function adjust(weights: number[], idx: number, value: number) {
   for (let k = 0; k < deficit; k++) result[order[k].i]++;
   return result;
 }
-export function rank(people: Person[], weights: number[]) {
+export const methods = [
+  "Evidence",
+  "Outcomes",
+  "No reviews",
+  "Specialist",
+  "Conservative",
+];
+export const explanations = [
+  "Use the four dimension scores and your chosen weights.",
+  "Keep full credit for reported numeric comparisons and matching review patches. Give 85% for a closing issue or reported check and 65% otherwise. Opt-in changes get at most 65%. These are proxies for outcomes.",
+  "Remove review credit for everyone and redistribute its weight over authored work. If review weight is 100%, split the remaining dimensions equally. This tests reliance on incomplete review records.",
+  "Use a weighted fourth-power mean to reward exceptional strength in one area. Each dimension contributes its score to the fourth power times its weight. Take the fourth root of the sum.",
+  "Give 100% to specific review matches, 80% to documented work and 50% to weak evidence. Opt-in work gets at most 60%. Uses the same automated rules for everyone, independent of manual spot checks.",
+];
+export function factor(e: Item, m: number) {
+  if (m === 1)
+    return e.reach === "Opt-in"
+      ? 0.65
+      : [
+            "Reported comparison",
+            "Self-hosted benchmark",
+            "Matching patch",
+          ].includes(e.signal)
+        ? 1
+        : ["Closing issue", "Reported check"].includes(e.signal)
+          ? 0.85
+          : 0.65;
+  if (m === 4)
+    return e.reach === "Opt-in"
+      ? 0.6
+      : e.signal === "Matching patch"
+        ? 1
+        : e.level === 1
+          ? 0.5
+          : 0.8;
+  return 1;
+}
+export function effective(w: number[], m: number) {
+  if (m !== 2) return w;
+  return w.map((v, i) =>
+    i === 3 ? 0 : w[3] === 100 ? 100 / 3 : (100 * v) / (100 - w[3]),
+  );
+}
+export function combined(scores: number[], weights: number[], m: number) {
+  const degree = m === 3 ? 4 : 1;
+  let v = 0;
+  for (let i = 0; i < 4; i++) v += (scores[i] ** degree * weights[i]) / 100;
+  return v ** (1 / degree);
+}
+export function rank(people: Person[], weights: number[], m = 0) {
+  const w = effective(weights, m);
   return people
-    .map((p) => ({
-      ...p,
-      total: p.scores.reduce((s, v, i) => s + v * weights[i], 0) / 100,
-    }))
+    .map((p) => ({ ...p, total: combined(p.scores, w, m) }))
     .sort(
       (a, b) =>
         Math.round((b.total - a.total) * 1e10) ||
         a.name.localeCompare(b.name, "en"),
     );
 }
-
 export const slots = [30, 25, 20, 15, 10, 7, 5];
 export const capacity = (size: number) =>
   slots.slice(0, size).reduce((s, x) => s + x, 0);
-export function portfolio(person: Person, size: number) {
+export function portfolio(person: Person, size: number, m = 0) {
   const picks = person.picks.map((items) => items.slice(0, size));
   return {
     ...person,
     picks,
+    robust: person.studies?.[m] || person.robust,
     scores: picks.map(
       (items) =>
-        (items.reduce((s, item, i) => s + item.level * slots[i], 0) * 25) /
+        (items.reduce(
+          (s, item, i) => s + item.level * factor(item, m) * slots[i],
+          0,
+        ) *
+          25) /
         capacity(size),
     ),
   };

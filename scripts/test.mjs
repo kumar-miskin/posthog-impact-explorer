@@ -54,3 +54,29 @@ for (const [index, size] of [3, 5, 7].entries()) {
     }
   });
 }
+for (let m = 0; m < 5; m++) {
+  for (const [j, size] of [3, 5, 7].entries()) {
+    const pp = data.people.map((p) => portfolio(p, size, m));
+    rank(pp, defaults, m).forEach((p, i) =>
+      assert.equal(p.studies[m].balanced[j], i + 1),
+    );
+    assert.equal(
+      pp.reduce((s, p) => s + p.robust.top, 0),
+      43635,
+    );
+    for (const mix of [[0, 0, 0, 100], [100, 0, 0, 0], defaults]) {
+      for (const p of rank(pp, mix, m))
+        assert(p.total >= 0 && p.total <= 100.00001);
+    }
+  }
+}
+const paul = data.people.find((p) => p.name === "pauldambra");
+assert.equal(
+  paul.picks[1].find((x) => x.id === 131568).reach,
+  "Self-hosted enabled",
+);
+assert(
+  data.people.every((p) =>
+    p.picks.flat().every((e) => e.origin !== "Autonomous"),
+  ),
+);

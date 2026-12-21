@@ -236,6 +236,68 @@ def portfolio(evidence):
     return chosen
 
 
+def terms(text):
+    # Require specific vocabulary in both the review and a later patch.
+    common = set(
+        "could would should might maybe since instead consider fixed change changed changes update updated before after result return error first second other option example function string already check issue value values request response should added adding these those here there where which because still suggestion tests testing false default field class import using otherwise allow when needs remove removed async model object action files another".split()
+    )
+    return {
+        v for v in re.findall(r"[a-z][a-z_0-9]{4,}", text.lower()) if v not in common
+    }
+
+
+def plus(file):
+    return " ".join(
+        line[1:] for line in (file["patch"] or "").splitlines() if line.startswith("+")
+    )
+
+
+def provenance(r):
+    line = matches(r"(?m)^\s*Autonomy:\s*([^\n]+)", r["bodyText"])
+    if line:
+        if matches(r"^Fully autonomous[. ]*$", line[1]):
+            return "Autonomous"
+        if matches("human.driven", line[1]) and not matches(
+            "fully autonomous", line[1]
+        ):
+            return "Human-directed AI"
+    if matches(
+        r"an AI agent wrote this PR for|agent.assisted|agent.drafted",
+        r["bodyText"][:300],
+    ):
+        return "AI-assisted"
+    return "Undisclosed"
+
+
+def scoped_benchmark(r):
+    body = r["bodyText"]
+    enabled = matches(
+        r"(?:self.hosted|docker.compose|hobby)[^\n]{0,65}(?:turns? it on|enables? it|enabled by default)",
+        body,
+    )
+    paired = matches(
+        r"\d+(?:\.\d+)?\s*(?:GB|MB|ms|seconds?)\s+\d+(?:\.\d+)?\s*(?:GB|MB|ms|seconds?)\b",
+        body,
+    )
+    return enabled and paired and r["title"].startswith("perf")
+
+
+def signals(r, reason):
+    body = r["bodyText"].split("Release status")[0]
+    if scoped_benchmark(r):
+        return "Self-hosted benchmark"
+    if "numeric comparison" in reason:
+        return "Reported comparison"
+    if r["closingIssuesReferences"]["nodes"]:
+        return "Closing issue"
+    if matches(
+        r"\b(regression test|reproduced|reproducible|failed before|fails before|passes after|before the fix|verified on|confirmed on)\b",
+        body,
+    ):
+        return "Reported check"
+    return "Description"
+
+
 def build():
     raw = [r for f in sorted(root.glob("*.json")) for r in load(f)]
     assert len(list(root.glob("*.json"))) == 46 and {
@@ -251,6 +313,7 @@ def build():
     cache = root.parent / "files"
     projects = initiatives(rows)
     verified = 0
+    counters = co.Counter()
     qualified = 0
     automated = 0
     pool = co.defaultdict(lambda: [[] for i in range(4)])
@@ -267,9 +330,11 @@ def build():
         a = r["author"]
         n = r["number"]
         date = r["mergedAt"][:10]
+        counters[provenance(r)] += 1
         item = dict(id=n, title=title(r), date=date)
         if (
             person(a)
+            and provenance(r) != "Autonomous"
             and not {"automated", "self-driving", "dependencies"}
             & {l["name"] for l in r["labels"]["nodes"]}
             and n not in reverted
@@ -279,20 +344,46 @@ def build():
             authors.add(name)
             pool[name]
             result = classify(r)
+            if (
+                matches(
+                    r"\b(review.hog|reviewhog|pr.review|review.agent|qa.swarm|review.bot|review automation|auto.review|pr.shepherd)\b",
+                    r["title"],
+                )
+                and matches(
+                    r"\b(automation|automated|automatic|reviewer|review bot|review agent|automatic reviews?|review rounds?|follow.ups?|runs?|pull requests?)\b",
+                    r["bodyText"][:700],
+                )
+                and result
+                and result[0] != 1
+            ):
+                result = (2, min(result[1], 3), "Review automation tooling")
+                counters["tooling"] += 1
             if result:
                 dim, level, reason = result
                 period = (
                     dt.datetime.fromisoformat(r["mergedAt"][:-1]) - start
                 ).days // 30
-                if (
-                    matches(
-                        r"off by default|defaults? to off|switch is off|disabled by default",
-                        r["bodyText"][:1100],
-                    )
-                    and level > 2
+                item["origin"] = provenance(r)
+                item["signal"] = signals(r, reason)
+                item["reach"] = "Unconfirmed"
+                if matches(
+                    r"off by default|defaults? to off|switch is off|disabled by default",
+                    r["bodyText"][:1100],
                 ):
-                    level = 2
-                    reason = "Rollout defaults to off"
+                    item["reach"] = "Opt-in"
+                    if scoped_benchmark(r):
+                        item["reach"] = "Self-hosted enabled"
+                        level = 4
+                        reason = "Paired measurements for an enabled self-hosted configuration"
+                    else:
+                        level = min(3, level)
+                elif matches(
+                    r"\b(staff.only|staff run|staff who|only staff)\b",
+                    r["bodyText"][:900],
+                ):
+                    item["reach"] = "Staff"
+                if matches(r"review automation tooling", reason):
+                    item["origin"] += " · Tool author"
                 if n in projects:
                     item["project"] = projects[n]
                 issue = next(iter(r["closingIssuesReferences"]["nodes"]), None)
@@ -335,6 +426,14 @@ def build():
             ):
                 automated += 1
                 continue
+            assisted = bool(
+                matches(
+                    r"agent.drafted|AI.assisted|AI.drafted|drafted by|agent.assisted|reviewed by .*\bAI\b",
+                    text[:220],
+                )
+            )
+            if assisted:
+                counters["assistedReviews"] += 1
             qualified += 1
             if ctx is None:
                 f = follow / (str(n) + ".json")
@@ -364,17 +463,33 @@ def build():
                     confidence = "Medium"
                     if change:
                         verified += 1
-                        tests = any(
+                        files = load(f)
+                        shared = terms(text) & terms(plus(change))
+                        relatedTest = any(
                             matches(r"(^|[./_])(tests?|spec)([./_]|$)", z["filename"])
-                            and z["patch"]
-                            and matches(r"(^|\n)\+[^+]", z["patch"])
-                            for z in load(f)
+                            and (terms(plus(z)) & shared)
+                            for z in files
                         )
-                        level = 4 if risk and tests else 3
-                        reason = "Reviewed file changed" + (
-                            " with test edits" if tests else ""
-                        )
-                        confidence = "High"
+                        reply = m["bodyText"]
+                        if matches(
+                            r"\b(documented|documenting|kept the|by design|no code change|decided against|intentionally left|as intended)\b",
+                            reply[:180],
+                        ):
+                            level = 1
+                            reason = "Decision or clarification"
+                            confidence = "Medium"
+                        elif shared and matches(
+                            r"\b(fix\w*|add\w*|chang\w*|implement\w*|done|updated|replaced|switched|removed|moved|now|went with|applied|addressed)\b",
+                            reply,
+                        ):
+                            level = 4 if risk and relatedTest else 3
+                            reason = "Reply and matching patch" + (
+                                " with related test edits" if relatedTest else ""
+                            )
+                            confidence = "High"
+
+                        else:
+                            reason = "Same file, suggestion unconfirmed"
                 elif any(
                     m["author"] == {"login": a["login"]}
                     and x["createdAt"] < m["createdAt"] <= r["mergedAt"]
@@ -387,12 +502,37 @@ def build():
                     level = 2
                     reason = "Author reported a change"
                     confidence = "Medium"
+            if t:
+                for reply in t["comments"]["nodes"][1:]:
+                    if (
+                        reply["author"] == {"login": a["login"]}
+                        and x["createdAt"] < reply["createdAt"] <= r["mergedAt"]
+                    ):
+                        proof.setdefault("reply", reply["url"])
+                        if matches(
+                            r"^(not changed|no change|won't fix|by design|keeping|leaving as|intentionally|disagree)",
+                            reply["bodyText"].strip(),
+                        ):
+                            level = 1
+                            reason = "Declined or retained behavior"
+                            confidence = "Low"
+                            break
+            proof["origin"] = "AI-assisted" if assisted else "Undisclosed"
+            proof["signal"] = (
+                "Matching patch"
+                if level >= 3
+                else "Follow-up" if level == 2 else "Discussion"
+            )
             if matches(
-                r"\b(docstrings?|typo|spelling|wording|rename|nitpick|indentation|formatting|readme|grammar)\b",
+                r"\b(docstrings?|add (?:one |a )?sentence|clarify|documentation|typo|spelling|wording|rename|nitpick|indentation|formatting|readme|grammar)\b",
                 text,
             ):
                 level = min(level, 2)
+                proof["signal"] = "Documentation"
+                confidence = "Medium" if level == 2 else "Low"
                 reason = "Documentation or style · " + reason
+            if level >= 3:
+                counters["aligned"] += 1
             pool[u["login"]][3].append(
                 dict(
                     id=n,
@@ -433,6 +573,7 @@ def build():
                 if str(e["id"]) in audits:
                     e.update(audits[str(e["id"])])
     data = dict(
+        counts=dict(counters),
         automated=automated,
         qualified=qualified,
         verified=verified,
