@@ -1,0 +1,51 @@
+{
+  "haacked": {
+    "summary": "Kept failed Kafka batches eligible for redelivery and reduced memory risk in queries over large feature flags.",
+    "refs": [
+      133279,
+      139744
+    ]
+  },
+  "pauldambra": {
+    "summary": "Cut about 180 KiB from logged-out JavaScript in a local build and limited desktop CI to relevant changes.",
+    "refs": [
+      133976,
+      147911
+    ]
+  },
+  "Gilbert09": {
+    "summary": "Added four Clarifai tables and kept transient Reddit Ads outages from disabling profile syncs.",
+    "refs": [
+      147221,
+      149755
+    ]
+  },
+  "TueHaulund": {
+    "summary": "Bounded replay memory so bulk fetches can\u2019t exhaust a pod as easily and enabled staff to export recordings to customer S3 buckets.",
+    "refs": [
+      143864,
+      139397
+    ]
+  },
+  "rafaeelaudibert": {
+    "summary": "Trimmed the login build graph from 1,862 to 1,439 chunks and gave mobile teams 56 days to adopt new major SDKs.",
+    "refs": [
+      149447,
+      139625
+    ]
+  },
+  "mariusandra": {
+    "summary": "Added multipage PDF downloads for dashboards and let readers filter notebook blocks together.",
+    "refs": [
+      136566,
+      139591
+    ]
+  },
+  "Piccirello": {
+    "summary": "Gave staff a single place to rotate exposed API keys across an organization and addressed an MCP server crash during a runtime update.",
+    "refs": [
+      133145,
+      122294
+    ]
+  }
+}
