@@ -1060,3 +1060,9 @@ header {
     margin-top: 4px;
   }
 }
+
+.tune summary { cursor:pointer; font-size:13px; color:#14665c; font-weight:600; margin-top:8px }
+.detail .list { scrollbar-gutter: stable; }
+@media(min-width:901px) {
+  .ranking:has(.row:nth-of-type(6)) .row { min-height:54px; padding-block:5px }
+}

@@ -106,5 +106,32 @@
   "131568": {
     "confidence": "High",
     "audit": "Hobby Compose enables freezing. The author reports 3.07 to 2.51 GB after 15 minutes. Cloud remains opt-in."
+  },
+  "134014": {
+    "audit": "Tests cover retaining webhook files on job failure and deleting them after completion. Event loss in production was not measured."
+  },
+  "120491": {
+    "audit": "Tests check that vendor failures return an unreachable status during credential checks. This improves diagnosis."
+  },
+  "106582": {
+    "audit": "A test checks the guidance returned after a failed Shopify token check. The token still fails."
+  },
+  "135943": {
+    "audit": "Tests distinguish Aircall credential failures from connectivity errors and check the displayed message."
+  },
+  "130460": {
+    "audit": "A test checks that the next lookup removes expired entries and reduces the cache count. Worker memory savings remain unknown."
+  },
+  "108389": {
+    "audit": "The worker now uses CPU and memory targets with a delay between activity slots. The diff does not establish fewer crashes."
+  },
+  "122179": {
+    "audit": "Tests check pagination and the 100-group limit. They do not quantify peak memory under production load."
+  },
+  "130350": {
+    "audit": "A test passes a wrapped network failure through the setup probe. This changes how the probe reports a dropped connection."
+  },
+  "121776": {
+    "audit": "The Dockerfile installs the system certificate bundle and starts Node with --use-openssl-ca. Deployment was not verified."
   }
 }

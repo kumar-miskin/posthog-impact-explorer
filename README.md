@@ -6,29 +6,29 @@ Which engineers show the strongest evidence of reducing user friction, protectin
 
 ## Executive summary
 
-At the default weights and five examples, @haacked leads three models and @Gilbert09 leads two. Those two and @rafaeelaudibert are among the displayed top five in every model. Fifth place in Evidence is tied. A leader reviewing the shortlist should examine both contributions before drawing conclusions from that position.
+At the default weights and five examples, @haacked leads four models and @Gilbert09 leads No reviews. Only @haacked is among the first five in every model. Fifth place in Evidence is tied. A leader reviewing the shortlist should examine both contributions before drawing conclusions from that position.
 
 The summary follows the live settings. Select a name to inspect its evidence or a numbered cell to switch to that model and contributor. Each row gives one example from a dimension with positive weight. The summary compares five models at one setting. The percentages beside the ranked names measure top-five frequency across 8,727 settings within the selected model.
 
 ## Findings
 
-The Evidence model puts @haacked first at 83.31, followed by @Gilbert09 at 81.94, @TueHaulund at 79.00 and @rafaeelaudibert at 78.19. @dmarchuk and @Piccirello tie at 71.3125. Alphabetical ordering fills the fifth slot. The dashboard discloses the tie.
+The Evidence model puts @haacked first at 83.31, followed by @Gilbert09 at 80.06, @TueHaulund at 79.00 and @rafaeelaudibert at 76.31. @dmarchuk and @Piccirello tie at 71.3125. The dashboard displays both at #5.
 
 Open **Compare models** to inspect every contributor. Select a cell to see that person's evidence under the chosen model. The table below uses 35/30/20/15 weights and five examples.
 
 | Contributor | Evidence | Outcomes | No reviews | Specialist | Conservative |
 |---|---:|---:|---:|---:|---:|
-| @haacked | 1 | 1 | 2 | 2 | 1 |
-| @Gilbert09 | 2 | 5 | 1 | 1 | 2 |
-| @TueHaulund | 3 | 3 | 7 | 4 | 3 |
-| @rafaeelaudibert | 4 | 2 | 3 | 5 | 4 |
-| @dmarchuk | 5 | 12 | 4 | 6 | 8 |
+| @haacked | 1 | 1 | 2 | 1 | 1 |
+| @Gilbert09 | 2 | 6 | 1 | 2 | 3 |
+| @TueHaulund | 3 | 3 | 6 | 4 | 2 |
+| @rafaeelaudibert | 4 | 2 | 7 | 7 | 4 |
+| @dmarchuk | 5 | 12 | 3 | 5 | 8 |
 | @Piccirello | 6 | 7 | 11 | 14 | 5 |
-| @pauldambra | 7 | 6 | 5 | 7 | 9 |
+| @pauldambra | 7 | 5 | 4 | 6 | 9 |
 | @webjunkie | 8 | 9 | 10 | 18 | 6 |
 | @mariusandra | 12 | 4 | 36 | 3 | 7 |
 
-The No reviews model ties @dmarchuk and @pauldambra. Ranks use alphabetical tie breaks throughout.
+The No reviews model ties @dmarchuk and @pauldambra. The comparison table and stability counts break ties alphabetically. The main ranking shares positions and displays up to eight people when ties cross fifth place.
 
 ## What each model tests
 
@@ -41,6 +41,8 @@ Each model uses the same examples and positions. This isolates the effect of ass
 * Conservative keeps full credit for matched review patches, 80% for other levels 2–4 and 50% for level 1. Opt-in changes receive 60%. Selective manual confidence annotations have no direct effect. This model tends to favor reviewers with attributable follow-ups.
 
 ## What the evidence establishes
+
+* Compare [Shopify guidance](https://github.com/PostHog/posthog/pull/106582/files) and [Aircall error handling](https://github.com/PostHog/posthog/pull/135943/files) with [webhook retention](https://github.com/PostHog/posthog/pull/134014/files). The first two help users diagnose failures. The third includes tests that guard against premature deletion. The scoring rule applies to all authors.
 
 * [Failed Kafka batches](https://github.com/PostHog/posthog/pull/133279/files) have regression coverage for stopping offset storage after a failure. This supports the recovery mechanism. The number of events saved is unknown.
 * [Reddit Ads profile sync](https://github.com/PostHog/posthog/pull/149755/files) has a test for retaining retries following a failed request. The PR describes an actual outage.
@@ -65,7 +67,7 @@ Of 20,206 merges, 2,977 had an explicit fully autonomous marker, overlapping oth
 The exact rules are in [score.py](scripts/score.py). They inspect the conventional title, first 650 characters of problem text, selected delivery phrases and review openers. Each authored change can earn credit in one dimension. The order favors shared tooling before fixes, features and internal refactors. Scores approximate strength of documented evidence. They are sensitive to description quality, keyword ambiguity and project scope naming.
 
 * Product (35%) rewards a user barrier tied to a concrete action, with extra credit for selected workflows backed by issue closure or explicit availability language.
-* Reliability (30%) looks for named failure modes, serious risks or performance comparisons. A risk may be hypothetical.
+* Reliability (30%) looks for named failure modes, serious risks or performance comparisons. Diagnosis and guidance title patterns are capped at level 2 before checking risk keywords. A risk may be hypothetical.
 * Leverage (20%) looks for shared developer workflows and documented friction, with extra credit for numeric comparisons.
 * Collaboration (15%) uses resolved peer inline threads opened before merge, with at least 65 characters and common nitpick prefixes filtered. Twenty-four explicitly automated openers were removed. Of 3,343 eligible threads, 1,125 have an author-cited later commit with a patch to the reviewed file. Level 1 for resolution alone, 2 for a reported change or cited commit, 3 for action language plus a shared term between the suggestion and added lines in the reviewed file, 4 for risk language and shared terminology in test edits as well. 894 threads reached levels 3–4. Detected declines or retained behavior get at most 1. Documentation and style are capped at 2. AI-assisted feedback can remain.
 
@@ -77,7 +79,7 @@ Within each authored dimension, select at most one example per scope per 30-day 
 
 Order by level, then descending PR number. Take 3, 5 (default) or 7 examples. Use the first corresponding slots of 30, 25, 20, 15, 10, 7, 5 normalized to sum to 100. Each slot earns level / 4 times its weight. Empty slots earn zero. Compute the weighted sum across dimensions and use alphabetical handles to break ties.
 
-[stability.mjs](scripts/stability.mjs) enumerates all 2,909 combinations of weights from 10% to 65% in 2.5-point increments that sum to 100%. Each combination is run at all three limits. Each of the five models uses the same 8,727 equally weighted settings, for 43,635 evaluations. No reviews renormalizes the grid, so some effective weights repeat. Frequencies count the five displayed positions, including alphabetical tie breaks. The figures describe sensitivity to these choices, not confidence intervals or probabilities of real performance. They are independent of the live sliders. They do not test alternative classifications or correct for missing data.
+[stability.mjs](scripts/stability.mjs) enumerates all 2,909 combinations of weights from 10% to 65% in 2.5-point increments that sum to 100%. Each combination is run at all three limits. Each of the five models uses the same 8,727 equally weighted settings, for 43,635 evaluations. No reviews renormalizes the grid, so some effective weights repeat. Frequencies count five positions, including alphabetical tie breaks. The figures describe sensitivity to these choices, not confidence intervals or probabilities of real performance. They are independent of the live sliders. They do not test alternative classifications or correct for missing data.
 
 ## Run locally
 
@@ -101,6 +103,7 @@ python3 scripts/threads.py cache/raw cache/threads
 python3 scripts/followup.py cache/threads cache/follow
 python3 scripts/verify.py cache/raw cache/follow cache/files
 python3 scripts/score.py cache/raw cache/threads public/data.json "$END"
+python3 scripts/check_diagnosis.py cache/raw
 node scripts/stability.mjs
 node scripts/test.mjs
 python3 scripts/check_counts.py

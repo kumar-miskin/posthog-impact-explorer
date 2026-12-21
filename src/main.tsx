@@ -73,13 +73,13 @@ function Evidence({
         <strong>{item.title} ↗</strong>
       </a>
       <small>
-        {item.reason} · {item.signal}
+        {item.reason} · {item.signal}{!item.audit && !item.link && " · PR evidence"}
       </small>
       <div className="source">
         Attribution · {item.origin}
         {item.reach && " · Reach · " + item.reach}
       </div>
-      {item.audit && <p className="audit">{item.audit}</p>}
+      {item.audit && <p className="audit"><b>Patch checked · </b>{item.audit}</p>}
       <div className="proof">
         {!item.link && (
           <a href={href + "/files"} target="_blank" rel="noreferrer">
@@ -187,6 +187,9 @@ function App({ data: d }: { data: Snapshot }) {
   const insight = brief(all, method);
   const { first, leader, wins, shared, unanimous, gap, cutoff, other } =
     insight;
+  const place = (group: typeof ranked, total: number) =>
+    1 + group.findIndex(x => Math.abs(x.total - total) < 1e-9);
+  const visible = ranked.filter(x => x.total >= top[4].total - 1e-9).slice(0, 8);
   const openCompare = () => {
     search("");
     display("Rank");
@@ -226,6 +229,9 @@ function App({ data: d }: { data: Snapshot }) {
     set(w);
     show(-1);
   };
+  const featured = active.refs?.[0];
+  const evidence = active.picks[focus].map((item,index) => ({item,index}))
+    .sort((a,b) => Number(b.item.id === featured) - Number(a.item.id === featured));
   const lead = active.picks
     .map((p, i) => ({ e: p[0], v: points[i] }))
     .filter((x) => x.e && x.v)
@@ -264,8 +270,7 @@ function App({ data: d }: { data: Snapshot }) {
           90 days · {stamp(d.start)} – {stamp(d.end)}, {d.end.slice(0, 4)} UTC
         </span>
         <span>
-          {format(d.count)} merged PRs · {d.people.length} contributors · Last
-          merge {stamp(d.last)}
+          {format(d.count)} merged PRs · {d.people.length} accounts · Latest available merge {stamp(d.last)}
         </span>
       </div>
       <section aria-label="Executive summary" className="executive">
@@ -289,9 +294,7 @@ function App({ data: d }: { data: Snapshot }) {
                     {other && (
                       <>
                         {" "}
-                        {nameButton(other)} leads{" "}
-                        {shared === 0 ? "the other " : ""}
-                        {5 - wins - shared}.
+                        {nameButton(other)} leads {5 - wins - shared === 1 ? "one model" : (5 - wins - shared) + " models"}.
                       </>
                     )}
                     {shared > 0 && (
@@ -370,12 +373,11 @@ function App({ data: d }: { data: Snapshot }) {
                 {cutoff.length === 2 ? (
                   <>
                     {nameButton(cutoff[0].name)} and{" "}
-                    {nameButton(cutoff[1].name)} are level. The list uses
-                    alphabetical order.
+                    {nameButton(cutoff[1].name)} share the same score. Select either to inspect.
                   </>
                 ) : (
                   <>
-                    The list breaks ties alphabetically.{" "}
+                    Compare all tied contributors.{" "}
                     <button onClick={openCompare}>See all ranks ↗</button>
                   </>
                 )}
@@ -452,6 +454,8 @@ function App({ data: d }: { data: Snapshot }) {
           </button>
         </div>
         {method !== 0 && <p className="blurb">{explanations[method]}</p>}
+        <details className="tune">
+          <summary>Adjust weights · {weights.map((w,i) => dimensions[i] + " " + w + "%").join(" · ")}</summary>
         <div className="sliders">
           {dimensions.map((l, i) => (
             <label key={l}>
@@ -489,6 +493,7 @@ function App({ data: d }: { data: Snapshot }) {
             </label>
           ))}
         </div>
+      </details>
       </section>
       <div className="layout">
         <section className="panel ranking">
@@ -504,8 +509,9 @@ function App({ data: d }: { data: Snapshot }) {
               {custom ? "Change vs. balanced" : "Weighted score / 100"}
             </small>
           </div>
-          {top.map((p, i) => {
-            const delta = baseline.findIndex((x) => x.name === p.name) - i;
+          {visible.map((p) => {
+            const position = place(ranked, p.total);
+            const delta = place(baseline, baseline.find(x => x.name === p.name)!.total) - position;
             return (
               <button
                 key={p.name}
@@ -516,7 +522,7 @@ function App({ data: d }: { data: Snapshot }) {
                   show(-1);
                 }}
               >
-                <span className="num">{i + 1}</span>
+                <span className="num">{position}</span>
                 <span className="identity">
                   <strong>@{p.name}</strong>
                   <small className="example">
@@ -539,7 +545,7 @@ function App({ data: d }: { data: Snapshot }) {
                 </span>
                 <span
                   className="freq"
-                  title="Share of scenarios in the top five"
+                  title="Share of 8,727 settings in the top five. This measures sensitivity, not accuracy."
                 >
                   {pct(p.robust.top, d.trials)}
                   <small>top five</small>
@@ -561,14 +567,14 @@ function App({ data: d }: { data: Snapshot }) {
             );
           })}
           <small className="hint">
-            Top-five frequency in {format(d.trials)} scenarios · Bars show the
-            score breakdown.
+            {cutoff.length > 1 && gap < 1e-9 && "Shared ranks shown. "}
+            Frequencies use five slots per scenario, breaking ties alphabetically.
           </small>
         </section>
         <section className="panel detail">
           <div className="line">
             <h2>
-              #{ranked.indexOf(active) + 1} @{active.name}
+              #{place(ranked, active.total)} @{active.name}
             </h2>
             <button
               className="study stable"
@@ -609,6 +615,7 @@ function App({ data: d }: { data: Snapshot }) {
             ))}
           </div>
           <div className="math">
+            <strong>{evidence.length} examples ↓ · </strong>
             {method === 3 ? (
               <>
                 {dimensions[focus]} · {format(points[focus])} points allocated
@@ -627,7 +634,7 @@ function App({ data: d }: { data: Snapshot }) {
             tabIndex={0}
             aria-label="Scored evidence"
           >
-            {active.picks[focus].map((item, i) => (
+            {evidence.map(({item, index: i}) => (
               <Evidence
                 method={method}
                 key={item.id}
@@ -643,8 +650,8 @@ function App({ data: d }: { data: Snapshot }) {
         </section>
       </div>
       <footer>
-        Based on public GitHub evidence. Scores cannot establish business
-        outcomes or individual performance.
+        Stability across {format(d.trials)} settings measures sensitivity to assumptions.
+        GitHub evidence alone cannot establish business outcomes or individual performance.
       </footer>
       <dialog aria-label="Compare models" ref={compare} className="matrix">
         <div className="line">
@@ -831,8 +838,7 @@ function App({ data: d }: { data: Snapshot }) {
           The summary uses the current weights and example limit. The five
           numbered cells show positions in Evidence, Outcomes, No reviews,
           Specialist and Conservative, in that order. Select a number to open
-          that model and contributor. The middle list uses the displayed top
-          five after alphabetical tie breaks. The frequency next to each score
+          that model and contributor. The main list shows shared ranks for up to eight people. Model comparisons use five positions after alphabetical tie breaks. The frequency next to each score
           instead tests the full set of 8,727 settings for that model.
         </p>
         <h3>From evidence to points</h3>
@@ -867,7 +873,7 @@ function App({ data: d }: { data: Snapshot }) {
         <p>
           Rules read titles, PR descriptions and issue links. Each authored PR
           gets at most one dimension. The labels below summarize the rules. Open
-          a score tab and follow its links to audit the examples.
+          a score tab and follow its links to audit the examples. Patch checks indicate that code or tests were inspected. Tests were not run. Reported measurements and rollout settings apply only to the stated environment. Public accounts may include external contributors.
         </p>
         <p>
           <b>Product.</b> Feature → user context → documented barrier → specific
@@ -877,7 +883,7 @@ function App({ data: d }: { data: Snapshot }) {
         <p>
           <b>Reliability.</b> Fix → documented problem → specific failure or
           measured bottleneck → high-risk scenario or performance comparison.
-          These are reported risks, including hypothetical failures.
+          Titles indicating error guidance or failure diagnosis receive at most 2/4 even when the description mentions an outage. Keyword matching can still misclassify risk.
         </p>
         <p>
           <b>Leverage.</b> Refactor → shared tools → documented workflow

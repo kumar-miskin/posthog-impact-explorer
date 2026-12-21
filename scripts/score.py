@@ -113,7 +113,7 @@ def classify(r):
         if matches(r"\b(copy|typo|wording|error message|tooltip|label text)\b", t):
             return 1, 1, "Presentation fix"
         if matches(
-            r"\b(exit reason|report why|error classification|classify failures)\b", t
+            r"\b(exit reason|report why|error classification|classify failures|show (?:setup )?guidance|tell users when|report unreachable|treat .{0,50} as an outage|distinguish .{0,60}(?:outage|credential|auth failure)|surface .{0,40}(?:errors?|guidance))\b", t
         ):
             return 1, 2, "Failure diagnosis"
         if (

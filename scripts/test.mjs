@@ -120,13 +120,13 @@ for (const size of [3, 5, 7]) {
       if (m === 0 && size === 5 && weights === defaults) {
         assert.deepEqual(
           b.unanimous.map((p) => p.name),
-          ["haacked", "Gilbert09", "rafaeelaudibert"],
+          ["haacked"],
         );
         assert.deepEqual(
           b.cutoff.map((p) => p.name),
           ["dmarchuk", "Piccirello"],
         );
-        assert.equal(b.wins, 3);
+        assert.equal(b.wins, 4);
       }
     }
   }
