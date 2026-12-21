@@ -955,7 +955,7 @@ function App({ data: d }: { data: Snapshot }) {
   );
 }
 const root = createRoot(document.getElementById("root")!);
-fetch("./data.json")
+fetch("./data.json?v=9bdac16")
   .then((r) => r.json())
   .then((data) => root.render(<App data={data} />))
   .catch(() =>
