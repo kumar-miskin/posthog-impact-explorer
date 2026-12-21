@@ -4,6 +4,12 @@
 
 Which engineers show the strongest evidence of reducing user friction, protecting production, improving shared tooling and helping peers? Start with the balanced view. Change the weights to check whether the conclusion depends on your priorities. Select a person, then a dimension, to inspect the PRs or review threads that contribute points.
 
+## Executive summary
+
+At the default weights and five examples, @haacked leads three models and @Gilbert09 leads two. Those two and @rafaeelaudibert are among the displayed top five in every model. Fifth place in Evidence is tied. A leader reviewing the shortlist should examine both contributions before drawing conclusions from that position.
+
+The summary follows the live settings. Select a name to inspect its evidence or a numbered cell to switch to that model and contributor. Each row gives one example from a dimension with positive weight. The summary compares five models at one setting. The percentages beside the ranked names measure top-five frequency across 8,727 settings within the selected model.
+
 ## Findings
 
 The Evidence model puts @haacked first at 83.31, followed by @Gilbert09 at 81.94, @TueHaulund at 79.00 and @rafaeelaudibert at 78.19. @dmarchuk and @Piccirello tie at 71.3125. Alphabetical ordering fills the fifth slot. The dashboard discloses the tie.

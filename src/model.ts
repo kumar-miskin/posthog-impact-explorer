@@ -147,3 +147,35 @@ export function portfolio(person: Person, size: number, m = 0) {
     ),
   };
 }
+
+type Standing = { name: string; total: number };
+export function brief(groups: Standing[][], model: number) {
+  const group = groups[model],
+    leader = group[0],
+    fifth = group[4];
+  const equal = (x: number, y: number) => Math.abs(x - y) < 1e-9;
+  const first = group.filter((p) => equal(p.total, leader.total));
+  const cutoff = group.filter((p) => equal(p.total, fifth.total));
+  const leaders = groups
+    .filter((g) => !equal(g[0].total, g[1].total))
+    .map((g) => g[0].name);
+  const wins = leaders.filter((name) => name === leader.name).length;
+  const rest = leaders.filter((name) => name !== leader.name);
+  const unanimous = group
+    .slice(0, 5)
+    .map((p) => ({
+      name: p.name,
+      places: groups.map((g) => g.findIndex((x) => x.name === p.name) + 1),
+    }))
+    .filter((p) => p.places.every((k) => k >= 1 && k <= 5));
+  return {
+    leader,
+    first,
+    cutoff,
+    unanimous,
+    wins,
+    shared: groups.length - leaders.length,
+    other: rest.length && new Set(rest).size === 1 ? rest[0] : null,
+    gap: fifth.total - group[5].total,
+  };
+}

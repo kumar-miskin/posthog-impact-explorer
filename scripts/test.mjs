@@ -80,3 +80,54 @@ assert(
     p.picks.flat().every((e) => e.origin !== "Autonomous"),
   ),
 );
+import { brief } from "../src/model.ts";
+for (const size of [3, 5, 7]) {
+  for (const weights of [
+    defaults,
+    [100, 0, 0, 0],
+    [0, 100, 0, 0],
+    [0, 0, 100, 0],
+    [0, 0, 0, 100],
+    [15, 15, 35, 35],
+    [65, 15, 10, 10],
+    [15, 65, 10, 10],
+  ]) {
+    const models = Array.from({ length: 5 }, (_, m) =>
+      rank(
+        data.people.map((p) => portfolio(p, size, m)),
+        weights,
+        m,
+      ),
+    );
+    for (const [m, group] of models.entries()) {
+      const b = brief(models, m);
+      assert.equal(b.leader.name, group[0].name);
+      assert.equal(b.gap, group[4].total - group[5].total);
+      assert.equal(
+        b.unanimous.length,
+        group
+          .slice(0, 5)
+          .filter((p) =>
+            models.every((g) => g.slice(0, 5).some((q) => q.name === p.name)),
+          ).length,
+      );
+      assert.equal(
+        b.wins,
+        models.filter(
+          (g) => g[0].name === b.leader.name && g[0].total - g[1].total > 1e-9,
+        ).length,
+      );
+      if (m === 0 && size === 5 && weights === defaults) {
+        assert.deepEqual(
+          b.unanimous.map((p) => p.name),
+          ["haacked", "Gilbert09", "rafaeelaudibert"],
+        );
+        assert.deepEqual(
+          b.cutoff.map((p) => p.name),
+          ["dmarchuk", "Piccirello"],
+        );
+        assert.equal(b.wins, 3);
+      }
+    }
+  }
+}

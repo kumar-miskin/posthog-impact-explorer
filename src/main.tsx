@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   adjust,
+  brief,
   methods,
   explanations,
   effective,
@@ -119,6 +120,31 @@ function Evidence({
     </article>
   );
 }
+const examples: Record<number, string> = {
+  133279: "Kept failed Kafka batches eligible for replay",
+  149755: "Kept Reddit Ads syncs retryable after outages",
+  143864: "Limited memory use during replay downloads",
+  149447: "Removed 423 chunks from the login build graph",
+  141312: "Protected cohorts when import files went missing",
+  133145: "Enabled organization-wide key rotation",
+  131568: "Reduced memory use in a self-hosted test",
+  138567: "Prevented frozen pages from stalling CI",
+  136566: "Added multipage PDF dashboard exports",
+  106654: "Moved sandbox checks into the image build",
+  141591: "Skipped unnecessary table compaction",
+};
+function example(items: Item[][], visible: number[]) {
+  const eligible = items.flatMap((a, i) => (visible[i] > 0 && i < 3 ? a : []));
+  const slot = visible.indexOf(Math.max(...visible));
+  return (
+    Object.entries(examples).find(([n]) =>
+      eligible.some((e) => e.id === Number(n)),
+    )?.[1] ||
+    (items[slot][0]
+      ? (slot === 3 ? "Reviewed · " : "") + items[slot][0].title
+      : "No weighted examples")
+  );
+}
 function App({ data: d }: { data: Snapshot }) {
   const [weights, set] = useState(defaults),
     [selected, select] = useState(""),
@@ -158,7 +184,24 @@ function App({ data: d }: { data: Snapshot }) {
         : 0
       : (v * ew[i]) / 100;
   const points = active.scores.map((v, i) => share(v, i, active.total));
-  const tie = Math.abs(top[4].total - ranked[5].total) < 1e-9;
+  const insight = brief(all, method);
+  const { first, leader, wins, shared, unanimous, gap, cutoff, other } =
+    insight;
+  const openCompare = () => {
+    search("");
+    display("Rank");
+    compare.current?.showModal();
+  };
+  const inspect = (name: string) => {
+    select(name);
+    show(-1);
+  };
+  const nameButton = (name: string) => (
+    <button key={name} onClick={() => inspect(name)}>
+      @{name}
+    </button>
+  );
+  const gapText = gap < 0.01 ? "Under 0.01" : format(gap);
   const rows = ranked
     .filter((p) =>
       p.name
@@ -197,6 +240,7 @@ function App({ data: d }: { data: Snapshot }) {
             <rect x="12" y="8" width="8" height="22" rx="2" fill={colors[0]} />
             <rect x="23" y="1" width="8" height="29" rx="2" fill={colors[0]} />
           </svg>
+          <h1>Engineering impact</h1>
           <a href={base} target="_blank" rel="noreferrer">
             PostHog / posthog ↗
           </a>
@@ -215,19 +259,137 @@ function App({ data: d }: { data: Snapshot }) {
           How scoring works <span>ⓘ</span>
         </button>
       </header>
-      <section className="intro">
-        <div>
-          <h1>Engineering impact</h1>
+      <div className="context">
+        <span>
+          90 days · {stamp(d.start)} – {stamp(d.end)}, {d.end.slice(0, 4)} UTC
+        </span>
+        <span>
+          {format(d.count)} merged PRs · {d.people.length} contributors · Last
+          merge {stamp(d.last)}
+        </span>
+      </div>
+      <section aria-label="Executive summary" className="executive">
+        <div className="headline">
+          <small>Executive summary · {methods[method]}</small>
+          <h2>
+            {first.length === 1 ? (
+              <>{nameButton(leader.name)} ranks first</>
+            ) : (
+              <>{first.length} contributors tie for first</>
+            )}
+          </h2>
           <p>
-            {format(d.count)} merged PRs · {d.people.length} scored contributors
-            · Last merge {stamp(d.last)}
+            {first.length === 1 ? (
+              <>
+                {wins === 5 ? (
+                  "First across all five models."
+                ) : (
+                  <>
+                    First in {wins} of 5 models.
+                    {other && (
+                      <>
+                        {" "}
+                        {nameButton(other)} leads{" "}
+                        {shared === 0 ? "the other " : ""}
+                        {5 - wins - shared}.
+                      </>
+                    )}
+                    {shared > 0 && (
+                      <>
+                        {" "}
+                        {shared} {shared === 1 ? "model has" : "models have"} a
+                        tie.
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                The top score is {leader.total.toFixed(1)}. Ties are listed
+                alphabetically.
+              </>
+            )}
           </p>
         </div>
-        <div className="period">
-          <small>90-DAY SNAPSHOT · UTC</small>
-          <strong>
-            {stamp(d.start)} – {stamp(d.end)}, {d.end.slice(0, 4)}
-          </strong>
+        <div className="consensus">
+          <small>Top five in every model</small>
+          {unanimous.length === 0 ? (
+            <p>No contributor appears in all five lists.</p>
+          ) : (
+            unanimous.map((p) => (
+              <div className="rankline" key={p.name}>
+                {nameButton(p.name)}
+                <span>
+                  {p.places.map((rank, i) => (
+                    <button
+                      key={i}
+                      className={
+                        "place r" + rank + (i === method ? " chosen" : "")
+                      }
+                      title={methods[i] + " · #" + rank + " · @" + p.name}
+                      aria-label={
+                        methods[i] + ", rank " + rank + " for " + p.name
+                      }
+                      onClick={() => activate(i, p.name)}
+                    >
+                      {rank}
+                    </button>
+                  ))}
+                </span>
+              </div>
+            ))
+          )}
+          <div className="rankline rankkey">
+            <button onClick={openCompare}>Compare ↗</button>
+            <span>
+              {["Base", "Out", "No rev", "Spec", "Cons"].map((name, i) => (
+                <button
+                  key={i}
+                  title={methods[i]}
+                  aria-label={"Use " + methods[i]}
+                  onClick={() => activate(i)}
+                >
+                  {name}
+                </button>
+              ))}
+            </span>
+          </div>
+        </div>
+        <div className="cutoff">
+          <small>Fifth place · {methods[method]}</small>
+          {gap < 1e-9 ? (
+            <>
+              <h2>
+                {cutoff.length === 2
+                  ? "Two-way tie"
+                  : cutoff.length + "-way tie"}{" "}
+                at {format(top[4].total)}
+              </h2>
+              <p>
+                {cutoff.length === 2 ? (
+                  <>
+                    {nameButton(cutoff[0].name)} and{" "}
+                    {nameButton(cutoff[1].name)} are level. The list uses
+                    alphabetical order.
+                  </>
+                ) : (
+                  <>
+                    The list breaks ties alphabetically.{" "}
+                    <button onClick={openCompare}>See all ranks ↗</button>
+                  </>
+                )}
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>{gapText} points separate #5 and #6</h2>
+              <p>
+                {nameButton(top[4].name)} ranks ahead of{" "}
+                {nameButton(ranked[5].name)}.
+              </p>
+            </>
+          )}
         </div>
       </section>
       <section className="panel controls">
@@ -357,6 +519,12 @@ function App({ data: d }: { data: Snapshot }) {
                 <span className="num">{i + 1}</span>
                 <span className="identity">
                   <strong>@{p.name}</strong>
+                  <small className="example">
+                    {example(
+                      p.picks,
+                      p.scores.map((v, j) => share(v, j, p.total)),
+                    )}
+                  </small>
                   <span className="bar">
                     {p.scores.map((v, j) => (
                       <span
@@ -393,27 +561,8 @@ function App({ data: d }: { data: Snapshot }) {
             );
           })}
           <small className="hint">
-            {tie ? (
-              <>
-                <b>Also tied for fifth</b> ·{" "}
-                {ranked
-                  .filter(
-                    (p, i) => i >= 5 && Math.abs(p.total - top[4].total) < 1e-9,
-                  )
-                  .map((p) => (
-                    <button
-                      key={p.name}
-                      onClick={() => activate(method, p.name)}
-                    >
-                      {" "}
-                      @{p.name}{" "}
-                    </button>
-                  ))}{" "}
-                · Alphabetical order
-                <br />
-              </>
-            ) : null}
-            Top-five frequency across {format(d.trials)} scenarios per model.
+            Top-five frequency in {format(d.trials)} scenarios · Bars show the
+            score breakdown.
           </small>
         </section>
         <section className="panel detail">
@@ -494,9 +643,8 @@ function App({ data: d }: { data: Snapshot }) {
         </section>
       </div>
       <footer>
-        Public GitHub evidence only. Scores reflect documented work and review
-        signals. They cannot establish business outcomes or individual
-        performance.
+        Based on public GitHub evidence. Scores cannot establish business
+        outcomes or individual performance.
       </footer>
       <dialog aria-label="Compare models" ref={compare} className="matrix">
         <div className="line">
@@ -677,6 +825,15 @@ function App({ data: d }: { data: Snapshot }) {
           Impact here means removing product barriers, reducing operational
           risk, improving shared tools and helping peers. Each score is a proxy
           based on evidence in merged pull requests.
+        </p>
+        <h3>Reading the executive summary</h3>
+        <p>
+          The summary uses the current weights and example limit. The five
+          numbered cells show positions in Evidence, Outcomes, No reviews,
+          Specialist and Conservative, in that order. Select a number to open
+          that model and contributor. The middle list uses the displayed top
+          five after alphabetical tie breaks. The frequency next to each score
+          instead tests the full set of 8,727 settings for that model.
         </p>
         <h3>From evidence to points</h3>
         <p>
