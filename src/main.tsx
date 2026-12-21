@@ -6,6 +6,9 @@ import {
   defaults,
   dimensions,
   rank,
+  portfolio,
+  slots,
+  capacity,
   type Snapshot,
   type Item,
 } from "./model";
@@ -32,25 +35,71 @@ const labels = [
   "Reliability focus",
   "Team enablement",
 ];
-const slots = [30, 25, 20, 15, 10];
-function Evidence({ item, index }: { item: Item; index: number }) {
+const pct = (a: number, b: number) => ((100 * a) / b).toFixed(1) + "%";
+function Evidence({
+  item,
+  index,
+  size,
+}: {
+  item: Item;
+  index: number;
+  size: number;
+}) {
+  const href = item.link || base + "/pull/" + item.id;
   return (
-    <a
-      className="item"
-      href={item.link || base + "/pull/" + item.id}
-      target="_blank"
-      rel="noreferrer"
-    >
-      <span className="meta">
-        #{item.id} · {stamp(item.date)}
+    <article className="item">
+      <div className="meta">
+        <span>
+          #{item.id} · {stamp(item.date)} · {item.confidence} confidence
+        </span>
         <b>
-          Level {item.level} × {slots[index]} ÷ 4 ={" "}
-          {format((item.level * slots[index]) / 4)} pts
+          {item.level}/4 × {format((100 * slots[index]) / capacity(size))} ={" "}
+          {format((25 * item.level * slots[index]) / capacity(size))} pts
         </b>
-      </span>
-      <strong>{item.title} ↗</strong>
+      </div>
+      <a href={href} target="_blank" rel="noreferrer">
+        <strong>{item.title} ↗</strong>
+      </a>
       <small>{item.reason}</small>
-    </a>
+      {item.audit && <p className="audit">{item.audit}</p>}
+      <div className="proof">
+        {!item.link && (
+          <a href={href + "/files"} target="_blank" rel="noreferrer">
+            Code changes ↗
+          </a>
+        )}
+        {item.issue && (
+          <a href={item.issue} target="_blank" rel="noreferrer">
+            Closing issue ↗
+          </a>
+        )}
+        {item.reply && (
+          <a href={item.reply} target="_blank" rel="noreferrer">
+            Author reply ↗
+          </a>
+        )}
+        {item.commit && (
+          <a
+            href={base + "/commit/" + item.commit}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Commit {item.commit.slice(0, 7)} ↗
+          </a>
+        )}
+        {item.project &&
+          item.project !== item.id &&
+          !item.issue?.endsWith("/" + item.project) && (
+            <a
+              href={base + "/issues/" + item.project}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Related work #{item.project} ↗
+            </a>
+          )}
+      </div>
+    </article>
   );
 }
 function App({ data: d }: { data: Snapshot }) {
@@ -59,15 +108,17 @@ function App({ data: d }: { data: Snapshot }) {
     [dim, show] = useState(-1);
   const drag = useRef<number[] | null>(null);
   const modal = useRef<HTMLDialogElement>(null);
-  const ranked = rank(d.people, weights),
+  const [size, setSize] = useState(5);
+  const analysis = useRef<HTMLDialogElement>(null);
+  const people = d.people.map((p) => portfolio(p, size));
+  const ranked = rank(people, weights),
     top = ranked.slice(0, 5),
-    baseline = rank(d.people, defaults);
+    baseline = rank(people, defaults);
   const active = top.find((p) => p.name === selected) || top[0];
   const points = active.scores.map((v, i) => (v * weights[i]) / 100);
   const focus = dim < 0 ? points.indexOf(Math.max(...points)) : dim;
-  const stable = presets
-    .map((w) => rank(d.people, w).slice(0, 5))
-    .filter((group) => group.some((p) => p.name === active.name)).length;
+  const stable = active.robust;
+  const ordered = [...d.people].sort((a, b) => b.robust.top - a.robust.top);
   const custom = weights.join() !== defaults.join();
   const choose = (w: number[]) => {
     set(w);
@@ -128,7 +179,29 @@ function App({ data: d }: { data: Snapshot }) {
               Custom mix
             </option>
           </select>
-          <button className="reset" onClick={() => choose(defaults)}>
+          <label className="size">
+            Examples per dimension{" "}
+            <select
+              aria-label="Examples per dimension"
+              value={size}
+              onChange={(e) => {
+                setSize(+e.target.value);
+                select("");
+                show(-1);
+              }}
+            >
+              {[3, 5, 7].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="reset"
+            onClick={() => {
+              setSize(5);
+              choose(defaults);
+            }}
+          >
             ↺ Reset
           </button>
         </div>
@@ -171,6 +244,12 @@ function App({ data: d }: { data: Snapshot }) {
         <section className="panel ranking">
           <div className="line">
             <h2>Top five</h2>
+            <button
+              className="study"
+              onClick={() => analysis.current?.showModal()}
+            >
+              Rank stability ↗
+            </button>
             <small>
               {custom ? "Change vs. balanced" : "Weighted score / 100"}
             </small>
@@ -202,6 +281,13 @@ function App({ data: d }: { data: Snapshot }) {
                     ))}
                   </span>
                 </span>
+                <span
+                  className="freq"
+                  title="Share of scenarios in the top five"
+                >
+                  {pct(p.robust.top, d.trials)}
+                  <small>top five</small>
+                </span>
                 <span className="total">
                   {p.total.toFixed(1)}
                   {custom && (
@@ -219,13 +305,19 @@ function App({ data: d }: { data: Snapshot }) {
             );
           })}
           <small className="hint">
-            Select a row, then a dimension to see the PRs behind each score.
+            Percentages show top-five frequency across {format(d.trials)}{" "}
+            scenarios.
           </small>
         </section>
         <section className="panel detail">
           <div className="line">
             <h2>@{active.name}</h2>
-            <small className="stable">Top five in {stable}/4 presets</small>
+            <button
+              className="study stable"
+              onClick={() => analysis.current?.showModal()}
+            >
+              Median rank #{stable.range[1]} ↗
+            </button>
             <strong>
               {active.total.toFixed(1)} <small>/ 100</small>
             </strong>
@@ -264,12 +356,12 @@ function App({ data: d }: { data: Snapshot }) {
           </div>
           <div
             className="list"
-            key={active.name + focus}
+            key={active.name + focus + size}
             tabIndex={0}
             aria-label="Scored evidence"
           >
             {active.picks[focus].map((item, i) => (
-              <Evidence key={item.id} item={item} index={i} />
+              <Evidence key={item.id} item={item} index={i} size={size} />
             ))}
             {!active.picks[focus].length && (
               <p>No qualifying evidence in this dimension.</p>
@@ -282,6 +374,67 @@ function App({ data: d }: { data: Snapshot }) {
         signals. They cannot establish business outcomes or individual
         performance.
       </footer>
+      <dialog ref={analysis} aria-label="Rank stability">
+        <div className="line">
+          <h2>Rank stability</h2>
+          <button className="method" onClick={() => analysis.current?.close()}>
+            Close ×
+          </button>
+        </div>
+        <p>
+          <b>@{active.name}</b> finished in the top five in{" "}
+          <b>
+            {format(stable.top)} of {format(d.trials)}
+          </b>{" "}
+          scenarios and ranked first in {format(stable.wins)}. The middle 80% of
+          ranks ran from #{stable.range[0]} to #{stable.range[2]}.
+        </p>
+        <h3>What if we count more examples?</h3>
+        <div className="sensitivity">
+          {[3, 5, 7].map((k, j) => (
+            <div key={k}>
+              <small>{k} examples</small>
+              <strong>{pct(stable.sizes[j], d.trials / 3)} top five</strong>
+              <small>Balanced rank #{stable.balanced[j]}</small>
+            </div>
+          ))}
+        </div>
+        <h3>Most frequent top-five appearances</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Contributor</th>
+              <th>Median</th>
+              <th>Top five</th>
+              <th>First</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ordered.slice(0, 10).map((p) => (
+              <tr
+                key={p.name}
+                className={p.name === active.name ? "current" : ""}
+              >
+                <td>@{p.name}</td>
+                <td>#{p.robust.range[1]}</td>
+                <td>{pct(p.robust.top, d.trials)}</td>
+                <td>{pct(p.robust.wins, d.trials)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>
+          Each of 2,909 weight combinations gets equal weight. Every dimension
+          ranges from 10% to 65% in 2.5-point steps, totaling 100%. We repeat
+          the grid with 3, 5 and 7 examples. Equal scores use alphabetical
+          handles.
+        </p>
+        <p>
+          These frequencies describe sensitivity to our choices. They stay fixed
+          as you move sliders and do not measure the probability that a person
+          had more impact. Scenarios outside the grid are excluded.
+        </p>
+      </dialog>
       <dialog ref={modal}>
         <div className="line">
           <h2>How scoring works</h2>
@@ -297,22 +450,24 @@ function App({ data: d }: { data: Snapshot }) {
         <h3>From evidence to points</h3>
         <p>
           For each person and dimension, keep the strongest example per group.
-          Take the best five, breaking equal levels by higher PR number.
-          Multiply their levels (1–4) by 30, 25, 20, 15 and 10 respectively,
-          then divide by four. Empty positions earn zero. A level 4 first pick
-          contributes 30 points.
+          Take up to 3, 5 or 7 examples. Higher PR numbers break level ties.
+          Position weights are 30, 25, 20, 15, 10, 7 and 5. Normalize the
+          selected slots to 100, then multiply each by its level divided by
+          four. Empty slots earn zero. Displayed numbers are rounded.
         </p>
         <p>
-          Authored work is grouped by normalized PR scope and 30-day period.
-          Warehouse scopes are combined. Review work is grouped by PR author.
-          This limits repeated credit but can miss specialist work or split one
-          project across scopes.
+          Each authored dimension allows one example per scope per 30-day
+          interval, and one per linked initiative across all intervals. Common
+          warehouse scopes are grouped. Explicit dependencies, follow-ups and
+          shared closing issues connect related PRs. Each reviewer gets one
+          example per colleague. These limits can undercount specialists.
         </p>
         <p>
           Multiply each dimension by its slider percentage and sum. Changing a
           slider redistributes the remaining weight proportionally, with
-          rounding to whole percentages. Rank uses unrounded scores, then
-          alphabetical handles. Arrows compare rank with the balanced preset.
+          rounding to whole percentages. Rank uses full scores to ten decimal
+          places, then alphabetical handles. Arrows compare rank with balanced
+          weights at the same example count.
         </p>
         <h3>Evidence rules</h3>
         <p>
@@ -332,14 +487,32 @@ function App({ data: d }: { data: Snapshot }) {
         </p>
         <p>
           <b>Leverage.</b> Refactor → shared tools → documented workflow
-          friction → quantified comparison. Tooling takes priority over other
-          categories.
+          friction → quantified comparison. Staff workflows count here. Tooling
+          takes priority over other categories.
         </p>
         <p>
           <b>Collaboration.</b> A resolved inline thread opened on someone
           else’s PR before merge, at least 65 characters, excluding common
-          nitpick prefixes. Level 2 for context, 3 for risk or action language,
-          4 for both. Resolution does not prove adoption.
+          nitpick prefixes. Level 1 for resolution alone, 2 for reported change
+          or cited commit, 3 when the cited later commit changed the reviewed
+          file, 4 when risk language and test edits also appear. Documentation
+          and style score at most 2. {format(d.verified)} of{" "}
+          {format(d.qualified)} eligible threads had matching file evidence. We
+          removed {d.automated} explicitly automated openers.
+        </p>
+        <h3>How strong is the evidence?</h3>
+        <p>
+          High means a specific change was checked in the merged patch or a
+          review was matched to a later commit on the same file. Medium means a
+          described change, reported measurement or author acknowledgment. Low
+          indicates limited context. Confidence describes evidence for the
+          change, not its reach. Labels add no points. Feature rollouts
+          explicitly described as off by default are capped at level 2.
+        </p>
+        <p>
+          Test edits may relate to other changes in the commit. We did not
+          execute PostHog’s tests. GitHub cannot prove causation, and reviewers
+          whose teammates omit commit references may receive less credit.
         </p>
         <h3>Coverage & limitations</h3>
         <p>

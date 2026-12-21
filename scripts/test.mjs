@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { adjust, defaults, rank } from "../src/model.ts";
+import { adjust, defaults, rank, portfolio } from "../src/model.ts";
 import fs from "node:fs";
 let w = defaults;
 const data = JSON.parse(fs.readFileSync("public/data.json"));
@@ -19,7 +19,9 @@ for (const p of data.people) {
     assert.equal(items.length, new Set(items.map((i) => i.group)).size);
     assert.equal(
       p.scores[j],
-      items.reduce((a, x, i) => a + (x.level * [30, 25, 20, 15, 10][i]) / 4, 0),
+      items
+        .slice(0, 5)
+        .reduce((a, x, i) => a + (x.level * [30, 25, 20, 15, 10][i]) / 4, 0),
     );
   });
 }
@@ -33,4 +35,22 @@ for (const mix of [
       .slice(0, 5)
       .map((p) => [p.name, p.total]),
   );
+}
+
+assert.equal(data.trials, 8727);
+for (const [index, size] of [3, 5, 7].entries()) {
+  const sorted = rank(
+    data.people.map((p) => portfolio(p, size)),
+    defaults,
+  );
+  sorted.forEach((p, i) => {
+    assert.equal(i + 1, p.robust.balanced[index], p.name);
+    assert(p.scores.every((x) => x >= 0 && x <= 100));
+    for (const dim of p.picks) {
+      const ids = dim.filter((e) => e.project).map((e) => e.project);
+      assert.equal(ids.length, new Set(ids).size);
+      for (const e of dim)
+        if (e.link && e.level >= 3) assert(e.commit && e.reply);
+    }
+  });
 }

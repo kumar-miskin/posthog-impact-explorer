@@ -47,5 +47,33 @@
       133145,
       122294
     ]
+  },
+  "dmarchuk": {
+    "refs": [
+      141312,
+      139925
+    ],
+    "summary": "Protected cohort membership when a contact import loses a file and made importer access available across workflow pages."
+  },
+  "webjunkie": {
+    "refs": [
+      129941,
+      138567
+    ],
+    "summary": "Let members enable repository reviews while preserving admin controls, and bounded a diagnostic that could stall CI."
+  },
+  "tatoalo": {
+    "summary": "Moved sandbox smoke checks into the image build and addressed competing locks in task runs.",
+    "refs": [
+      106654,
+      129923
+    ]
+  },
+  "thiagosalvatore": {
+    "summary": "Recorded end-to-end modeling time and skipped full-refresh compaction for tables with at most 200 files.",
+    "refs": [
+      140634,
+      141591
+    ]
   }
 }

@@ -1,0 +1,106 @@
+{
+  "133279": {
+    "confidence": "High",
+    "audit": "A regression test checks that failed background work stops offset storage so Kafka can replay the batch."
+  },
+  "139744": {
+    "confidence": "High",
+    "audit": "The query test checks the returned value and excludes JSON extraction. Production memory savings were not measured."
+  },
+  "147221": {
+    "confidence": "High",
+    "audit": "Four connector resources appear in the changes. A test checks that compute cluster keys are stripped."
+  },
+  "149755": {
+    "confidence": "High",
+    "audit": "The test confirms a profiles error no longer matches the permanent failure rules. The PR describes a 40-minute incident."
+  },
+  "143864": {
+    "confidence": "High",
+    "audit": "Tests cover a busy recording server returning 503 and the client retrying the request."
+  },
+  "139397": {
+    "confidence": "High",
+    "audit": "The export workflow writes session manifests and checksums. Staff initiate the export."
+  },
+  "149447": {
+    "confidence": "Medium",
+    "audit": "The loader and tests changed. The author reports 1,862 \u2192 1,439 reachable chunks in a build. Live login latency is unknown."
+  },
+  "139625": {
+    "confidence": "High",
+    "audit": "The implementation sets a 56-day mobile grace period and tests migration guidance."
+  },
+  "147153": {
+    "confidence": "High",
+    "audit": "A test checks trigger filtering. The rollout switch defaults to off, so production savings remain uncertain."
+  },
+  "139298": {
+    "confidence": "High",
+    "audit": "The CI workflow adds a separate report for quarantined failures. Test fixtures cover failed cases."
+  },
+  "140747": {
+    "confidence": "High",
+    "audit": "The restore command tests that each organization gets its own settings back. This is a staff tool."
+  },
+  "147911": {
+    "confidence": "High",
+    "audit": "Workflow paths now limit desktop CI runs. Actual cost savings were not verified."
+  },
+  "133976": {
+    "confidence": "Medium",
+    "audit": "The imports changed. The author reports a local build reduction from 3.03 to 2.85 MiB. Client load time is unknown."
+  },
+  "136566": {
+    "confidence": "High",
+    "audit": "The dashboard menu and PDF export implementation changed together. Usage is unknown."
+  },
+  "139591": {
+    "confidence": "High",
+    "audit": "A new test checks that filters appear only when a notebook contains a filterable block."
+  },
+  "133145": {
+    "confidence": "High",
+    "audit": "Tests check that key operations affect only keys with access to the chosen organization."
+  },
+  "122294": {
+    "confidence": "High",
+    "audit": "The runtime and HTTP handling changed together, with a connection-close regression test."
+  },
+  "141312": {
+    "confidence": "High",
+    "audit": "The regression test verifies that a missing import part leaves existing cohort membership intact."
+  },
+  "139925": {
+    "confidence": "High",
+    "audit": "The workflow pages share an importer button. Tests cover opening the only available provider."
+  },
+  "129941": {
+    "confidence": "High",
+    "audit": "The new API test checks that members can raise review coverage while reductions stay restricted."
+  },
+  "138567": {
+    "confidence": "High",
+    "audit": "The test runner adds a timeout to freeze diagnosis. Time saved across builds is unknown."
+  },
+  "149731": {
+    "confidence": "High",
+    "audit": "The test checks that exit status and reason agree with the provider. This improves diagnosis."
+  },
+  "129923": {
+    "confidence": "Medium",
+    "audit": "The accounting path changed. The author describes a possible deadlock, without a measured incident reduction."
+  },
+  "106654": {
+    "confidence": "High",
+    "audit": "The workflow and image build changed, with tests covering both platform manifests. Time savings may vary."
+  },
+  "141591": {
+    "confidence": "High",
+    "audit": "A threshold test checks file counts. The 21\u2013200 batch range describes workloads, not a speedup."
+  },
+  "140634": {
+    "confidence": "High",
+    "audit": "The implementation records request timing and trigger information for modeling runs."
+  }
+}

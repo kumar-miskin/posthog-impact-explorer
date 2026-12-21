@@ -446,3 +446,123 @@ dialog h3 {
     font-size: 15px;
   }
 }
+.size {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: end;
+  font-size: 13px;
+}
+.study {
+  font-size: 12px;
+  color: #096557;
+  background: #edf8f3;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-weight: 600;
+}
+.study:hover {
+  text-decoration: underline;
+}
+.freq {
+  text-align: right;
+  color: #355e57;
+  font-size: 13px;
+  font-weight: 600;
+}
+.freq small {
+  display: block;
+  font-size: 11px;
+}
+.item:hover strong {
+  text-decoration: none;
+}
+.audit {
+  font-size: 12px;
+  line-height: 1.38;
+  margin-top: 4px;
+}
+.proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.sensitivity {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.sensitivity div {
+  display: grid;
+  padding: 10px;
+  gap: 4px;
+  background: #f1f6f4;
+  border-radius: 8px;
+}
+table {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+td,
+th {
+  padding: 6px 4px;
+  text-align: right;
+  border-bottom: 1px solid #e3ece7;
+}
+td:first-child,
+th:first-child {
+  text-align: left;
+}
+.current {
+  background: #edf8f3;
+  font-weight: bold;
+}
+@media (max-width: 1100px) {
+  .ranking .line small {
+    display: none;
+  }
+  .row {
+    gap: 8px;
+  }
+  .identity strong {
+    font-size: 13px;
+  }
+}
+@media (max-width: 680px) {
+  .controls .line {
+    flex-wrap: wrap;
+  }
+  .size {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: start;
+  }
+  .meta {
+    flex-wrap: wrap;
+  }
+  .sensitivity div {
+    padding: 5px;
+  }
+  .row {
+    padding: 6px;
+    gap: 6px;
+  }
+  .total {
+    font-size: 16px;
+  }
+  .freq {
+    font-size: 11px;
+  }
+  table {
+    font-size: 11px;
+  }
+  dialog {
+    padding: 12px;
+  }
+  .intro p {
+    font-size: 12px;
+  }
+}
